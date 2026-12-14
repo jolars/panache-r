@@ -9,18 +9,14 @@
   "packageRules": [
     {
       "matchManagers": ["cargo"],
-      "enabled": false
-    },
-    {
-      "matchManagers": ["cargo"],
-      "matchPackageNames": ["panache", "panache-formatter", "panache-parser"],
-      "enabled": true,
-      "groupName": "Panache crates",
-      "separateMajorMinor": false,
-      "rangeStrategy": "bump",
       "constraints": { "rust": "1.89.0" },
       "constraintsFiltering": "strict",
       "automerge": false
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchPackageNames": ["panache-formatter", "panache-parser"],
+      "groupName": "Panache crates"
     }
   ]
 }
