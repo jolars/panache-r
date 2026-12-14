@@ -12,14 +12,13 @@ tasks:
   vendor:
     desc: Vendor Rust dependencies for an offline CRAN build
     cmds:
-      - rm -rf src/rust/vendor src/rust/vendor.tar.xz
       - cargo generate-lockfile --manifest-path src/rust/Cargo.toml
-      - cargo vendor --locked --manifest-path src/rust/Cargo.toml src/rust/vendor
-      # Use a single compression stream tuned for text to meet CRAN's 10 MB limit.
-      - >-
-        XZ_OPT="--threads=1 --lzma2=preset=9e,lc=4,pb=0"
-        tar -cJ --sort=name --no-xattrs -f src/rust/vendor.tar.xz -C src/rust vendor
-      - rm -rf src/rust/vendor
+      - task: vendor:locked
+
+  vendor:locked:
+    desc: Rebuild the vendor archive from Cargo.lock
+    cmds:
+      - bash tools/vendor-rust.sh
 
   build:
     desc: Build the R source package
