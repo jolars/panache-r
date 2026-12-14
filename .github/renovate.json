@@ -10,8 +10,7 @@
     {
       "matchManagers": ["cargo"],
       "constraints": { "rust": "1.89.0" },
-      "constraintsFiltering": "strict",
-      "automerge": false
+      "constraintsFiltering": "strict"
     },
     {
       "matchManagers": ["cargo"],
