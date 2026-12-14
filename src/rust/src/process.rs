@@ -1,10 +1,47 @@
+use std::fmt;
 use std::fs::{self, File};
+use std::io;
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use panache_engine::config::FormatterConfig;
-use panache_engine::external_formatters_sync::FormatterError;
+
+#[derive(Debug)]
+pub enum FormatterError {
+    SpawnFailed(String),
+    NonZeroExit { code: i32, stderr: String },
+    Timeout,
+    Io(io::Error),
+}
+
+impl fmt::Display for FormatterError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SpawnFailed(error) => write!(f, "failed to spawn formatter: {error}"),
+            Self::NonZeroExit { code, stderr } => {
+                write!(f, "formatter exited with {code}: {stderr}")
+            }
+            Self::Timeout => write!(f, "formatter timed out"),
+            Self::Io(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for FormatterError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<io::Error> for FormatterError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
 
 pub fn format_code(
     code: &str,
