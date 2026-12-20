@@ -5,7 +5,7 @@ use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
-use panache_engine::config::FormatterConfig;
+use panache_formatter::config_file::FormatterConfig;
 
 #[derive(Debug)]
 pub enum FormatterError {

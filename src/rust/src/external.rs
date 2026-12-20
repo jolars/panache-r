@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::time::Duration;
 
-use panache_engine::config;
+use panache_formatter::config_file as config;
 use panache_formatter::{ExternalCodeBlock, FormattedCodeMap};
 use rayon::prelude::*;
 
@@ -30,15 +30,18 @@ impl ExternalFormatters {
     }
 
     pub fn formatter_config(&self) -> panache_formatter::Config {
-        crate::config::formatter_config(&self.config)
+        self.config.formatter_config()
     }
 
     pub fn format_notebook(&self, text: &str) -> Result<String, String> {
-        let mut config = self.config.clone();
-        // The engine's notebook API runs its own external formatters, outside
-        // the timeout and concurrency limits enforced by this package.
+        let mut config = self.formatter_config();
         config.formatters.clear();
-        panache_engine::notebook::format_notebook(text, &config).map_err(|error| error.to_string())
+        panache_formatter::notebook::map_markdown_sources(text, |source| {
+            let tree = panache_parser::parse(source, Some(self.parser_options()));
+            let formatted = panache_formatter::format_tree(&tree, &config, None);
+            crate::apply_line_endings(formatted, source, config.line_ending.as_ref())
+        })
+        .map_err(|error| error.to_string())
     }
 
     pub fn parser_options(&self) -> panache_parser::ParserOptions {

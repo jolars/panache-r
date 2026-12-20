@@ -74,7 +74,7 @@ fn rust_format_document(
     if document_path
         .as_deref()
         .map(std::path::Path::new)
-        .is_some_and(panache_engine::notebook::is_notebook_path)
+        .is_some_and(panache_formatter::notebook::is_notebook_path)
     {
         if line_range.is_some() {
             return Err("line ranges are not supported for Jupyter notebooks".into());
@@ -110,20 +110,7 @@ fn rust_format_document(
         byte_range,
         formatted_code,
     );
-    // The tree API emits LF; preserve the document's line endings as format() does.
-    let replacement = replacement.replace("\r\n", "\n");
-    let crlf = match config.line_ending {
-        Some(panache_formatter::LineEnding::Crlf) => true,
-        Some(panache_formatter::LineEnding::Lf) => false,
-        _ => text
-            .find('\n')
-            .is_some_and(|i| i > 0 && text.as_bytes()[i - 1] == b'\r'),
-    };
-    let replacement = if crlf {
-        replacement.replace('\n', "\r\n")
-    } else {
-        replacement
-    };
+    let replacement = apply_line_endings(replacement, text, config.line_ending.as_ref());
     let Some((start_byte, end_byte)) = byte_range else {
         return Ok(replacement);
     };
@@ -134,6 +121,27 @@ fn rust_format_document(
     output.push_str(&replacement);
     output.push_str(&text[end_byte..]);
     Ok(output)
+}
+
+fn apply_line_endings(
+    replacement: String,
+    text: &str,
+    line_ending: Option<&panache_formatter::LineEnding>,
+) -> String {
+    // The tree API emits LF; preserve the document's line endings as format() does.
+    let replacement = replacement.replace("\r\n", "\n");
+    let crlf = match line_ending {
+        Some(panache_formatter::LineEnding::Crlf) => true,
+        Some(panache_formatter::LineEnding::Lf) => false,
+        _ => text
+            .find('\n')
+            .is_some_and(|i| i > 0 && text.as_bytes()[i - 1] == b'\r'),
+    };
+    if crlf {
+        replacement.replace('\n', "\r\n")
+    } else {
+        replacement
+    }
 }
 
 fn collect_formattable_blocks(

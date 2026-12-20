@@ -5,11 +5,11 @@ use std::path::{Path, PathBuf};
 pub fn load_config(
     config_path: Option<&str>,
     document_path: Option<&str>,
-    flavor: Option<panache_engine::config::Flavor>,
+    flavor: Option<panache_formatter::config_file::Flavor>,
     isolated: bool,
     overrides: toml::Table,
-) -> std::result::Result<(panache_engine::config::Config, toml::Table), String> {
-    use panache_engine::config;
+) -> std::result::Result<(panache_formatter::config_file::Config, toml::Table), String> {
+    use panache_formatter::config_file as config;
     let document = document_path.map(Path::new);
     let start_dir = document.and_then(Path::parent).unwrap_or(Path::new("."));
     let (base, source, chain) = if isolated {
@@ -68,10 +68,10 @@ pub fn load_config(
 
 fn detect_overridden_flavor(
     document: &Path,
-    source: &panache_engine::config::ConfigSource,
-    config: &panache_engine::config::Config,
-) -> Option<panache_engine::config::Flavor> {
-    use panache_engine::config::{Config, detect_flavor_from_path};
+    source: &panache_formatter::config_file::ConfigSource,
+    config: &panache_formatter::config_file::Config,
+) -> Option<panache_formatter::config_file::Flavor> {
+    use panache_formatter::config_file::{Config, detect_flavor_from_path};
     let absolute = std::path::absolute(document).ok()?;
     let anchor = source.project_anchor().and_then(|path| {
         if path.as_os_str().is_empty() {
@@ -147,7 +147,7 @@ fn canonicalize_for_matching(path: &Path) -> Option<PathBuf> {
 
 fn deserialize_config(
     table: &toml::Table,
-) -> std::result::Result<panache_engine::config::Config, String> {
+) -> std::result::Result<panache_formatter::config_file::Config, String> {
     toml::Value::Table(table.clone())
         .try_into()
         .map_err(|error| format!("invalid configuration: {error}"))
@@ -155,9 +155,9 @@ fn deserialize_config(
 
 fn extension_flags(
     value: &toml::Value,
-    flavor: panache_engine::config::Flavor,
+    flavor: panache_formatter::config_file::Flavor,
 ) -> std::result::Result<HashMap<String, bool>, String> {
-    use panache_engine::config::{Extensions, Flavor, FormatterExtensions};
+    use panache_formatter::config_file::{Extensions, Flavor, FormatterExtensions};
     fn flag(name: &str, value: &toml::Value) -> std::result::Result<bool, String> {
         if !Extensions::is_known_name(name) && !FormatterExtensions::is_known_name(name) {
             return Err(format!("unknown extension `{name}`"));
@@ -192,14 +192,14 @@ fn extension_flags(
 
 fn validate_formatters(
     table: &toml::Table,
-    config: &panache_engine::config::Config,
+    config: &panache_formatter::config_file::Config,
 ) -> std::result::Result<(), String> {
     if let Some(formatters) = table.get("formatters").and_then(toml::Value::as_table) {
         for (name, value) in formatters {
             if value.is_table() {
                 value
                     .clone()
-                    .try_into::<panache_engine::config::FormatterDefinition>()
+                    .try_into::<panache_formatter::config_file::FormatterDefinition>()
                     .map_err(|error| format!("invalid formatter `{name}`: {error}"))?;
             } else if (value.is_str() || value.as_array().is_some_and(|items| !items.is_empty()))
                 && !config.formatters.contains_key(name)
@@ -315,118 +315,6 @@ fn r_to_toml(value: &Robj, field: &str) -> std::result::Result<toml::Value, Stri
     })
 }
 
-// The host crate keeps this conversion private; keep it aligned with its formatter adapter.
-pub fn formatter_config(config: &panache_engine::config::Config) -> panache_formatter::Config {
-    let line_ending = config.line_ending.as_ref().map(|ending| match ending {
-        panache_engine::config::LineEnding::Auto => panache_formatter::LineEnding::Auto,
-        panache_engine::config::LineEnding::Lf => panache_formatter::LineEnding::Lf,
-        panache_engine::config::LineEnding::Crlf => panache_formatter::LineEnding::Crlf,
-    });
-    let math_delimiter_style = match config.math_delimiter_style {
-        panache_engine::config::MathDelimiterStyle::Preserve => {
-            panache_formatter::MathDelimiterStyle::Preserve
-        }
-        panache_engine::config::MathDelimiterStyle::Dollars => {
-            panache_formatter::MathDelimiterStyle::Dollars
-        }
-        panache_engine::config::MathDelimiterStyle::Backslash => {
-            panache_formatter::MathDelimiterStyle::Backslash
-        }
-    };
-    let tab_stops = match config.tab_stops {
-        panache_engine::config::TabStopMode::Normalize => panache_formatter::TabStopMode::Normalize,
-        panache_engine::config::TabStopMode::Preserve => panache_formatter::TabStopMode::Preserve,
-    };
-    let wrap = config.wrap.as_ref().map(|wrap| match wrap {
-        panache_engine::config::WrapMode::Preserve => panache_formatter::WrapMode::Preserve,
-        panache_engine::config::WrapMode::Reflow => panache_formatter::WrapMode::Reflow,
-        panache_engine::config::WrapMode::Sentence => panache_formatter::WrapMode::Sentence,
-        panache_engine::config::WrapMode::Semantic => panache_formatter::WrapMode::Semantic,
-    });
-    let blank_lines = match config.blank_lines {
-        panache_engine::config::BlankLines::Preserve => panache_formatter::BlankLines::Preserve,
-        panache_engine::config::BlankLines::Collapse => panache_formatter::BlankLines::Collapse,
-    };
-    let horizontal_rule_style = match config.horizontal_rule_style {
-        panache_engine::config::HorizontalRuleStyle::LineWidth => {
-            panache_formatter::HorizontalRuleStyle::LineWidth
-        }
-        panache_engine::config::HorizontalRuleStyle::Compact => {
-            panache_formatter::HorizontalRuleStyle::Compact
-        }
-    };
-    // Collapse the user-facing flat/per-language shapes into a single
-    // language-keyed map; the formatter normalizes the entries at resolution
-    // time. Keys are lowercased so they match the resolved language code.
-    let no_break_abbreviations = match &config.no_break_abbreviations {
-        None => std::collections::BTreeMap::new(),
-        Some(panache_engine::config::NoBreakAbbreviations::Flat(list)) => {
-            std::collections::BTreeMap::from([("default".to_string(), list.clone())])
-        }
-        Some(panache_engine::config::NoBreakAbbreviations::PerLanguage(by_lang)) => by_lang
-            .iter()
-            .map(|(key, list)| (key.to_lowercase(), list.clone()))
-            .collect(),
-    };
-    let formatter_extensions = panache_formatter::config::FormatterExtensions {
-        // Keep shared extension behavior aligned with parser-facing extensions.
-        auto_identifiers: config.extensions.auto_identifiers,
-        blank_before_header: config.extensions.blank_before_header,
-        bookdown_references: config.extensions.bookdown_references,
-        east_asian_line_breaks: config.extensions.east_asian_line_breaks,
-        escaped_line_breaks: config.extensions.escaped_line_breaks,
-        gfm_auto_identifiers: config.extensions.gfm_auto_identifiers,
-        quarto_crossrefs: config.extensions.quarto_crossrefs,
-        // Formatter-only smart toggles are owned separately.
-        smart: config.formatter_extensions.smart,
-        smart_quotes: config.formatter_extensions.smart_quotes,
-    };
-
-    let formatters: HashMap<String, Vec<panache_formatter::config::FormatterConfig>> = config
-        .formatters
-        .iter()
-        .map(|(lang, entries)| {
-            let mapped_entries = entries
-                .iter()
-                .map(|entry| panache_formatter::config::FormatterConfig {
-                    cmd: entry.cmd.clone(),
-                    args: entry.args.clone(),
-                    stdin: entry.stdin,
-                })
-                .collect();
-            (lang.clone(), mapped_entries)
-        })
-        .collect();
-
-    panache_formatter::Config {
-        flavor: config.flavor,
-        parser_extensions: config.extensions.clone(),
-        formatter_extensions,
-        line_ending,
-        line_width: config.line_width,
-        math_indent: config.math_indent,
-        math_signatures: config.math_signatures.clone(),
-        // The formatter resolves the effective signature scope per document.
-        math_signature_scope: Default::default(),
-        math_delimiter_style,
-        table_indent: config.table_indent,
-        tab_stops,
-        tab_width: config.tab_width,
-        wrap,
-        blank_lines,
-        horizontal_rule_style,
-        smart_punctuation: config
-            .smart_punctuation
-            .unwrap_or_else(|| panache_formatter::SmartPunctuation::for_flavor(config.flavor)),
-        lang: config.lang.clone(),
-        no_break_abbreviations,
-        formatters,
-        external_max_parallel: config.external_max_parallel,
-        parser: config.parser,
-        math: config.math,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -462,22 +350,24 @@ mod tests {
         let config = deserialize_config(&base).unwrap();
         assert_eq!(
             config.flavor_overrides["README.md"],
-            panache_engine::config::Flavor::CommonMark
+            panache_formatter::config_file::Flavor::CommonMark
         );
         assert_eq!(
             config.flavor_overrides["docs/*.md"],
-            panache_engine::config::Flavor::Gfm
+            panache_formatter::config_file::Flavor::Gfm
         );
         assert_eq!(
             config.flavor_overrides["notes/*.md"],
-            panache_engine::config::Flavor::Gfm
+            panache_formatter::config_file::Flavor::Gfm
         );
     }
 
     #[test]
     fn isolated_overrides_resolve_flavor_and_validate_extensions() {
-        let overrides =
-            toml::from_str("[format]\nline-width = 42\n[extensions]\nsmart = false").unwrap();
+        let overrides = toml::from_str(
+            "[format]\nline-width = 42\nmath-line-width = 24\n[extensions]\nsmart = false",
+        )
+        .unwrap();
         let (config, _) = load_config(
             Some("missing.toml"),
             Some("document.qmd"),
@@ -486,8 +376,12 @@ mod tests {
             overrides,
         )
         .unwrap();
-        assert_eq!(config.flavor, panache_engine::config::Flavor::Quarto);
+        assert_eq!(
+            config.flavor,
+            panache_formatter::config_file::Flavor::Quarto
+        );
         assert_eq!(config.line_width, 42);
+        assert_eq!(config.formatter_config().math_line_width, Some(24));
         assert!(!config.formatter_extensions.smart);
         for source in [
             "[extensions]\ntypo = true",

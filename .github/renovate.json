@@ -15,7 +15,8 @@
     {
       "matchManagers": ["cargo"],
       "matchPackageNames": ["panache-formatter", "panache-parser"],
-      "groupName": "Panache crates"
+      "groupName": "Panache crates",
+      "separateMajorMinor": false
     }
   ]
 }
