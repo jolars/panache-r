@@ -694,8 +694,8 @@ dependencies = [
  "globset",
  "log",
  "memchr",
- "panache-formatter",
- "panache-parser",
+ "panache-formatter 0.31.0",
+ "panache-parser 0.37.0",
  "rayon",
  "regex",
  "rowan",
@@ -720,10 +720,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3fc751bf95aed7577e526d57f55bbd9e7b335fd3d72b8570c96db175f5083d21"
 dependencies = [
  "log",
- "panache-parser",
+ "panache-parser 0.37.0",
  "rowan",
  "schemars",
  "serde",
+ "unicode-width",
+]
+
+[[package]]
+name = "panache-formatter"
+version = "0.32.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7ccf9c03e043c6eedd48b29f4733070cea11fe706cf45d27ac7c798c83866bb"
+dependencies = [
+ "log",
+ "panache-parser 0.38.1",
+ "rowan",
  "unicode-width",
 ]
 
@@ -748,14 +760,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "panache-parser"
+version = "0.38.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f02258daafa09fda6f4eb4567a46e814e7f0a97b118e64d2a6ce5edc9833df3e"
+dependencies = [
+ "entities",
+ "log",
+ "memchr",
+ "phf 0.14.0",
+ "phf_codegen",
+ "rowan",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "unicode-general-category",
+ "unicode-width",
+]
+
+[[package]]
 name = "panache-r"
 version = "0.0.0"
 dependencies = [
  "extendr-api",
  "globset",
  "panache",
- "panache-formatter",
- "panache-parser",
+ "panache-formatter 0.32.1",
+ "panache-parser 0.38.1",
  "rayon",
  "tempfile",
  "toml",

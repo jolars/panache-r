@@ -18,8 +18,8 @@ bench = false
 extendr-api = { version = "0.9", features = ["result_condition"] }
 globset = "0.4"
 panache-engine = { package = "panache", version = "=3.20.0", default-features = false }
-panache-formatter = "=0.31.0"
-panache-parser = "0.37.0"
+panache-formatter = "=0.32.1"
+panache-parser = "0.38.0"
 rayon = "1.12"
 tempfile = "3.27"
 toml = "1.1"
